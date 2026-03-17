@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>城市空闲土地改造预测系统</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --secondary: #8b5cf6;
+            --bg-color: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.5);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-glow: radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.15), transparent 70%);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.1) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px; /* 限制宽度，防止太扁 */
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            letter-spacing: -0.025em;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            filter: drop-shadow(0 2px 10px rgba(96, 165, 250, 0.3));
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        /* Common Card Style */
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            padding: 40px;
+            margin-bottom: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+        }
+
+        /* Input Form */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 600px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            .glass-card {
+                padding: 24px;
+            }
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.9rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 1rem;
+            transition: color 0.3s;
+        }
+
+        input, select {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--card-border);
+            color: white;
+            padding: 14px 16px 14px 46px;
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: all 0.2s;
+            appearance: none;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: rgba(15, 23, 42, 0.9);
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
+        }
+
+        .input-wrapper:focus-within i {
+            color: var(--primary);
+        }
+
+        .submit-btn {
+            width: 100%;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 14px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 30px;
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+        }
+
+        .submit-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Result Section */
+        #result-section {
+            display: none;
+            background: rgba(30, 41, 59, 0.7); /* 更深的背景 */
+            border: 1px solid rgba(59, 130, 246, 0.3); /* 亮蓝色边框 */
+            animation: slideDown 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .result-header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding-bottom: 30px;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .result-icon-lg {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto 20px;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            background: rgba(255,255,255,0.05);
+        }
+
+        .result-title-lg {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+            line-height: 1.1;
+        }
+
+        .result-desc-lg {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            max-width: 80%;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        /* Stats Bars */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .stats-grid { grid-template-columns: 1fr; }
+        }
+
+        .stat-card {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 16px 20px;
+            border-radius: 16px;
+            border: 1px solid var(--card-border);
+        }
+
+        .stat-header-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .stat-track {
+            height: 8px;
+            background: rgba(255,255,255,0.08);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .stat-fill {
+            height: 100%;
+            border-radius: 4px;
+            width: 0;
+            transition: width 1s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Loading */
+        .loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(5px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            border-radius: 24px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .tag-cloud {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .mini-tag {
+            font-size: 0.85rem;
+            padding: 6px 14px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.05);
+            color: var(--text-muted);
+            border: 1px solid var(--card-border);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>城市空闲土地改造预测系统</h1>
+            <p>基于 Logit 模型的城市空闲土地利用智能决策系统</p>
+        </header>
+
+        <!-- Input Card -->
+        <div class="glass-card">
+            <div class="loading-overlay" id="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 15px; color: var(--text-muted);">正在分析特征数据...</p>
+            </div>
+
+            <form id="predictForm">
+                <div class="form-grid">
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>地块名称 (可选)</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-map-marker-alt"></i>
+                            <input type="text" id="region" placeholder="例如：北京朝阳区某地块">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>地形特征</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-mountain"></i>
+                            <select id="terrain">
+                                <option value="平原" selected>平原 (Plains)</option>
+                                <option value="丘陵">丘陵 (Hills)</option>
+                                <option value="山地">山地 (Mountains)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>人口密度 (万人/km²)</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-users"></i>
+                            <input type="text" id="population" placeholder="如：3.5" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>GDP 密度 (亿元/km²)</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-chart-line"></i>
+                            <input type="text" id="gdp" placeholder="如：5.0" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>交通距离 (km)</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-road"></i>
+                            <input type="text" id="traffic" placeholder="距主干道/地铁距离" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="grid-column: 1 / -1;">
+                        <label>规划属性</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-file-contract"></i>
+                            <select id="planning">
+                                <option value="允许商业开发" selected>允许商业开发</option>
+                                <option value="限制工业">限制工业</option>
+                                <option value="仅生态保护">仅生态保护</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <i class="fas fa-magic"></i> 生成预测分析
+                </button>
+            </form>
+        </div>
+
+        <!-- Result Card -->
+        <div id="result-section" class="glass-card">
+            <div class="result-header">
+                <div class="result-icon-lg" id="resultIcon"></div>
+                <div style="font-size: 0.9rem; text-transform: uppercase; letter-spacing: 2px; color: var(--text-muted); margin-bottom: 5px;">最佳推荐类型</div>
+                <h2 class="result-title-lg" id="resultTitle">商业用地</h2>
+                <p class="result-desc-lg" id="resultDesc">适合建设大型购物中心、写字楼或商业综合体，具有较高的经济回报潜力。</p>
+                
+                <div class="tag-cloud" id="resultTags">
+                    <!-- Tags -->
+                </div>
+            </div>
+
+            <div style="margin-bottom: 20px; font-weight: 600; color: white; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-chart-pie" style="color: var(--primary);"></i> 
+                详细置信度分析
+            </div>
+            
+            <div class="stats-grid" id="statsContainer">
+                <!-- Bars injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const form = document.getElementById('predictForm');
+        const loading = document.getElementById('loading');
+        const resultSection = document.getElementById('result-section');
+        const submitBtn = document.getElementById('submitBtn');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            submitBtn.disabled = true;
+            loading.style.display = 'flex';
+            resultSection.style.display = 'none'; // Hide previous result
+            
+            const data = {
+                region: document.getElementById('region').value || '未命名区域',
+                terrain: document.getElementById('terrain').value,
+                population: document.getElementById('population').value,
+                gdp: document.getElementById('gdp').value,
+                traffic: document.getElementById('traffic').value,
+                planning: document.getElementById('planning').value
+            };
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data)
+                });
+                
+                const res = await response.json();
+                
+                if (res.success) {
+                    setTimeout(() => {
+                        renderResult(res, data);
+                        loading.style.display = 'none';
+                        submitBtn.disabled = false;
+                        
+                        // Scroll to result
+                        resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 600);
+                } else {
+                    alert('Error: ' + res.error);
+                    loading.style.display = 'none';
+                    submitBtn.disabled = false;
+                }
+            } catch (err) {
+                alert('Request failed: ' + err.message);
+                loading.style.display = 'none';
+                submitBtn.disabled = false;
+            }
+        });
+
+        function renderResult(res, input) {
+            resultSection.style.display = 'block';
+
+            // Colors
+            const color = res.color;
+            const iconBox = document.getElementById('resultIcon');
+            
+            // Apply Theme Colors
+            iconBox.style.background = `linear-gradient(135deg, ${color}, ${adjustColor(color, -30)})`;
+            iconBox.style.color = '#fff';
+            iconBox.style.boxShadow = `0 15px 30px -5px ${color}60`;
+            iconBox.innerHTML = `<i class="fas ${res.icon}"></i>`;
+            
+            // Update Border Color dynamically
+            resultSection.style.borderColor = `${color}60`;
+
+            document.getElementById('resultTitle').textContent = res.prediction;
+            document.getElementById('resultTitle').style.color = color;
+            document.getElementById('resultTitle').style.textShadow = `0 0 30px ${color}40`;
+            document.getElementById('resultDesc').textContent = res.description;
+
+            // Tags
+            const tags = document.getElementById('resultTags');
+            tags.innerHTML = `
+                <span class="mini-tag">${input.terrain}</span>
+                <span class="mini-tag">人口 ${input.population}</span>
+                <span class="mini-tag">GDP ${input.gdp}</span>
+                <span class="mini-tag">${input.planning}</span>
+            `;
+
+            // Stats Bars
+            const container = document.getElementById('statsContainer');
+            container.innerHTML = '';
+            
+            Object.entries(res.probabilities)
+                .sort(([,a], [,b]) => b - a)
+                .forEach(([name, prob]) => {
+                    const isTop = name === res.prediction;
+                    const barColor = isTop ? color : '#475569';
+                    const textColor = isTop ? '#fff' : '#94a3b8';
+                    const borderColor = isTop ? color + '40' : 'transparent';
+                    
+                    container.innerHTML += `
+                        <div class="stat-card" style="border-color: ${borderColor}">
+                            <div class="stat-header-row" style="color: ${textColor}">
+                                <span>${name}</span>
+                                <span>${prob}%</span>
+                            </div>
+                            <div class="stat-track">
+                                <div class="stat-fill" style="width: ${prob}%; background: ${barColor}"></div>
+                            </div>
+                        </div>
+                    `;
+                });
+        }
+
+        // Helper to darken color for gradient
+        function adjustColor(color, amount) {
+            return '#' + color.replace(/^#/, '').replace(/../g, color => ('0'+Math.min(255, Math.max(0, parseInt(color, 16) + amount)).toString(16)).substr(-2));
+        }
+    </script>
+</body>
+</html>
